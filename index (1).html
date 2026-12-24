@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SupportCheck | is the version you run still supported?</title>
+<meta name="description" content="Paste a product, the version you run and its support page. GenLayer validators find the release line and its end-of-life date, and code decides if it is still supported.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101c1a'/%3E%3Cpath d='M32 10l18 7v14c0 12-8 20-18 24-10-4-18-12-18-24V17z' fill='%23e8f5f1'/%3E%3Cpath d='M24 32l6 6 11-12' stroke='%23101c1a' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0b1312;--panel:#101c1a;--line:#27413c;--text:#eaf6f2;--mute:#9bb9b1;--accent:#5fd6b8;--amber:#f2c14e;--red:#ff7a7a;--green:#6fe3a6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif}
+a{color:var(--accent)}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:38px;height:38px;border-radius:10px;background:var(--panel);display:grid;place-items:center;border:1px solid var(--line)}
+h1{font-size:22px;margin:0}.tag{color:var(--mute);font-size:14px}
+main{max-width:1060px;margin:0 auto;padding:20px 16px 60px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+h2{font-size:18px;margin:0 0 10px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input,textarea,select{width:100%;background:#0b1514;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
+textarea{min-height:130px;resize:vertical;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button{background:var(--accent);color:#06201a;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+button.small{padding:6px 12px;font-size:14px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--mute)}.ev{color:var(--mute);font-size:14px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+th{color:var(--mute);font-weight:600}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;letter-spacing:.4px;white-space:nowrap}
+.v-PASS{background:#12402f;color:var(--green)}.v-FAIL{background:#4a1d1d;color:var(--red)}
+.v-REVIEW{background:#4a3d12;color:var(--amber)}.v-WAIT{background:#223330;color:var(--mute)}
+.d-END_OF_LIFE{color:var(--red)}.d-ENDING_SOON{color:var(--amber)}.d-SUPPORTED{color:var(--green)}.d-UNKNOWN{color:var(--amber)}
+.chg{margin:4px 0 0;padding-left:16px;font-size:13px;color:var(--mute)}.chg b{color:var(--text)}
+.lic{font-weight:700}
+.summary{font-size:18px;font-weight:700;margin:0 0 10px}
+.tablewrap{overflow-x:auto}
+#log{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;max-height:220px;overflow:auto}
+#log .e{border-left:3px solid var(--line);padding:2px 0 2px 10px;margin:6px 0}
+#log .e.ok{border-color:var(--green)}#log .e.err{border-color:var(--red)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#12302a;border:1px solid var(--accent);padding:10px 16px;border-radius:10px;max-width:92vw;display:none;z-index:9}
+#toast.err{border-color:var(--red)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 64 64"><path d="M32 6l20 8v16c0 14-9 22-20 27C21 52 12 44 12 30V14z" fill="#eaf6f2"/><path d="M23 31l7 7 12-14" stroke="#101c1a" stroke-width="4" fill="none"/></svg></div>
+    <div><h1>SupportCheck</h1><div class="tag">Is the version you run still supported? Validators read the page, code decides.</div></div>
+  </div>
+  <div class="row"><span id="who" class="muted">Not connected</span><button id="connect">Connect wallet</button></div>
+</header>
+<main>
+  <div class="card">
+    <h2>How it works</h2>
+    <p class="muted" style="margin:0">Add the product, the version you run and the public page that lists its support or end-of-life dates. Press <b>Add to chain</b>, then <b>Check</b>: GenLayer validators find the release line that contains your version and its end-of-life date. The line must really contain your version, and one quote on the page must contain both the line and a real calendar date, otherwise the answer is UNKNOWN. <b>The model only extracts the line, the date and the quote; plain code in the contract does the date arithmetic for today's date.</b> UNKNOWN is never treated as supported.</p>
+    <p class="muted" style="margin:10px 0 0"><b>Try it in 2 minutes:</b> 1) Connect wallet (MetaMask, GenLayer Studio network, a little Studio GEN for fees). 2) Press <b>Load example</b>, then <b>Add to chain</b> and confirm each popup. 3) Press <b>Check all</b> and confirm. 4) Read the table and switch the policy. If a step fails with a fee error, wait a few seconds and press it again; nothing is sent in that case. If a check ends without a result, validators did not agree; press Re-check.</p>
+    <label for="contract">Contract address (GenLayer Studio, GenVM v0.4)</label>
+    <div class="row"><input id="contract" spellcheck="false" style="flex:1;min-width:260px"><button class="ghost small" id="saveAddr">Use this address</button></div>
+  </div>
+
+  <div class="card">
+    <h2>1 · Your versions</h2>
+    <label for="deps">One per line: <code>product | version | support page link</code> (up to 10 per wallet). The link must be a public https page (or JSON data) that lists release lines with end-of-life dates written as YYYY-MM-DD.</label>
+    <textarea id="deps" spellcheck="false" placeholder="python | 3.9.7 | https://endoflife.date/api/python.json"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="addDeps">Add to chain</button>
+      <button class="ghost small" id="example">Load example (real data)</button>
+    </div>
+    <p class="ev">Tip: versions must be plain dotted numbers such as 3.9.7 (up to 4 parts). The status is worked out for <b>today's date in your browser</b>. Only the first 14,000 characters of the page are read, and dates written any other way than YYYY-MM-DD give UNKNOWN. The product must be named on the page or in its link. The contract is only as trustworthy as the page you register: use official or well-known pages.</p>
+  </div>
+
+  <div class="card">
+    <h2>2 · Policy check</h2>
+    <label for="policy">Your policy</label>
+    <select id="policy">
+      <option value="gate">Block if end of life (ending soon or unreadable pages need a look)</option>
+      <option value="strict">Strict: only versions with more than 90 days of support pass</option>
+    </select>
+    <div id="summary" class="summary" style="margin-top:14px">Connect your wallet to see your versions.</div>
+    <div class="row" style="margin-bottom:10px"><button id="classifyAll" class="small">Check all not-yet-checked</button><button class="ghost small" id="reload">Reload list</button></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>#</th><th>Product</th><th>Your version</th><th>Support says</th><th>Policy</th><th></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="muted">Nothing yet.</td></tr></tbody>
+    </table></div>
+    <div id="todo" class="summary" style="font-size:15px;margin-top:12px"></div>
+    <div id="evidence" class="ev" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card"><h2>Activity</h2><div id="log" class="muted">Nothing yet.</div></div>
+</main>
+<div id="toast" role="status"></div>
+
+<script type="module">
+const DEFAULT_CONTRACT = "0x5190FcB7512d3bdfe07d9ED3bA35b0c47D94d4C9";
+const MAX_OWN = 10;
+const NAME_RE = /^[A-Za-z0-9_.@\/ +-]{1,60}$/;
+const VER_RE = /^\d{1,6}(\.\d{1,6}){0,3}$/;
+const EXAMPLE = [
+  "python | 3.9.7 | https://endoflife.date/api/python.json",
+  "python | 3.13.1 | https://endoflife.date/api/python.json"
+].join("\n");
+const SDK = [
+  ["https://esm.sh/genlayer-js@^2.0.0","https://esm.sh/genlayer-js@^2.0.0/chains","https://esm.sh/genlayer-js@^2.0.0/types"],
+  ["https://esm.sh/genlayer-js@2","https://esm.sh/genlayer-js@2/chains","https://esm.sh/genlayer-js@2/types"],
+  ["https://esm.sh/genlayer-js","https://esm.sh/genlayer-js/chains","https://esm.sh/genlayer-js/types"]
+];
+const $ = id => document.getElementById(id);
+const store = { get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} } };
+let sdk, rclient, wclient, account = "", busy = false, entries = [];
+
+function el(tag, props = {}, ...kids){
+  const n = document.createElement(tag);
+  for(const [k,v] of Object.entries(props)){ if(k==="class") n.className=v; else if(k.startsWith("on")) n.addEventListener(k.slice(2),v); else n.setAttribute(k,v); }
+  for(const kid of kids){ n.append(kid instanceof Node ? kid : document.createTextNode(String(kid))); }
+  return n;
+}
+const msg = e => String((e && (e.shortMessage || e.message)) || e).slice(0,260);
+const short = h => h ? String(h).slice(0,10)+"…" : "";
+const addr = () => $("contract").value.trim();
+function toast(t, kind){ const n=$("toast"); n.textContent=t; n.className = kind==="err"?"err":""; n.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(()=>n.style.display="none",5200); }
+function logStart(label){
+  const box = $("log"); if(box.classList.contains("muted")){ box.textContent=""; box.classList.remove("muted"); }
+  const e = el("div",{class:"e"}, el("b",{},label)); box.prepend(e); return e;
+}
+function step(e, t){ e.append(el("div",{},t)); }
+function done(e, t, ok){ e.classList.add(ok?"ok":"err"); e.append(el("div",{},t)); }
+function setBusy(b){ document.querySelectorAll("button").forEach(x => { if(x.id!=="connect") x.disabled = b; }); }
+
+async function loadSdk(){
+  if(sdk) return sdk;
+  let last;
+  for(const [a,b,c] of SDK){
+    try{
+      const [core,chains,types] = await Promise.all([import(a),import(b),import(c)]);
+      sdk = { createClient: core.createClient, chain: chains.studionet, TS: types.TransactionStatus, ER: types.ExecutionResult };
+      return sdk;
+    }catch(e){ last = e; }
+  }
+  throw new Error("Could not load the GenLayer SDK: "+msg(last));
+}
+async function readClient(){
+  if(rclient) return rclient;
+  const s = await loadSdk(); rclient = s.createClient({ chain: s.chain }); return rclient;
+}
+async function readRaw(fn, args = []){ const c = await readClient(); return c.readContract({ address: addr(), functionName: fn, args }); }
+async function readJSON(fn, args = []){
+  const r = await readRaw(fn, args);
+  if(typeof r === "string"){ try{ return JSON.parse(r); }catch(e){ return r; } }
+  return r;
+}
+
+async function connect(){
+  try{
+    if(!window.ethereum){ toast("No wallet found. Install MetaMask first.","err"); return; }
+    const s = await loadSdk();
+    const accts = await window.ethereum.request({ method:"eth_requestAccounts" });
+    account = accts[0];
+    wclient = s.createClient({ chain: s.chain, account, provider: window.ethereum });
+    if(typeof wclient.connect === "function") await wclient.connect("studionet");
+    $("who").textContent = account.slice(0,6)+"…"+account.slice(-4);
+    $("connect").textContent = "Connected";
+    await reload();
+  }catch(e){ toast("Could not connect: "+msg(e),"err"); }
+}
+
+// A write is only called a success after the change is read back from the contract.
+async function send(label, fn, args, probe){
+  if(!account || !wclient){ toast("Connect your wallet first.","err"); return false; }
+  if(busy){ toast("Wait for the current action to finish.","err"); return false; }
+  busy = true; setBusy(true);
+  const e = logStart(label);
+  try{
+    const s = await loadSdk();
+    let fees;
+    if(typeof wclient.estimateTransactionFeesForWrite === "function"){
+      let lastErr;
+      for(let i = 1; i <= 3 && !fees; i++){
+        try{
+          const est = await wclient.estimateTransactionFeesForWrite({ account, address: addr(), functionName: fn, args, value: 0n });
+          fees = { distribution: est.distribution, feeValue: est.feeValue };
+        }catch(err){
+          lastErr = err;
+          if(i < 3){ step(e,"Fee estimate failed (try "+i+" of 3), trying again…"); await new Promise(r => setTimeout(r, 2500)); }
+        }
+      }
+      if(!fees) throw new Error("Studio could not estimate the fee after 3 tries ("+msg(lastErr)+"). This is usually a short hiccup: wait a few seconds and press the button again. Nothing was sent.");
+    }
+    step(e,"Confirm in your wallet…");
+    const hash = await wclient.writeContract({ address: addr(), functionName: fn, args, value: 0n, ...(fees ? { fees } : {}) });
+    step(e,"Sent "+short(hash)+". Waiting for validators (can take a minute)…");
+    const rc = await (await readClient()).waitForTransactionReceipt({ hash, status: s.TS.ACCEPTED, retries: 200, interval: 3000 });
+    const res = rc && rc.txExecutionResultName;
+    if(res && s.ER && res === s.ER.FINISHED_WITH_ERROR){
+      done(e,"The contract refused this action (for example a limit was reached). Nothing changed.", false);
+      toast(label+": refused by the contract.","err"); return false;
+    }
+    step(e,"Accepted. Checking the result on-chain…");
+    const p = await probe();
+    done(e, p.note, p.ok); toast(p.ok ? label+": done." : label+": "+p.note, p.ok ? "" : "err");
+    return p.ok;
+  }catch(err){
+    done(e,"Failed: "+msg(err), false); toast(label+" failed: "+msg(err),"err"); return false;
+  }finally{ busy = false; setBusy(false); try{ await reload(); }catch(e2){} }
+}
+
+// ---------- policy ----------
+const todayStr = () => { const d = new Date(), p = n => String(n).padStart(2,"0"); return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); };
+function verdict(row, policy){
+  if(row.verdict === "NOT_CHECKED") return { v:"WAIT", why:"not checked yet" };
+  if(row.status === "END_OF_LIFE") return { v:"FAIL", why:"end of life since "+row.eol+", upgrade" };
+  if(row.status === "SUPPORTED") return { v:"PASS", why:"supported" };
+  if(row.status === "ENDING_SOON") return policy === "strict" ? { v:"FAIL", why:"support ends in "+row.days_left+" days" } : { v:"REVIEW", why:"support ends in "+row.days_left+" days, plan the upgrade" };
+  return policy === "strict" ? { v:"FAIL", why:"could not confirm, treated as unsupported" } : { v:"REVIEW", why:"page not clear, check it by hand" };
+}
+const SAYS = { END_OF_LIFE:"END OF LIFE", ENDING_SOON:"ENDING SOON", SUPPORTED:"SUPPORTED", UNKNOWN:"UNKNOWN" };
+function detail(r){
+  if(r.verdict !== "FOUND") return "";
+  const d = r.days_left;
+  return "line "+r.line+" · ends "+r.eol+" ("+(d > 0 ? d+" days left" : d === 0 ? "today" : (-d)+" days ago")+")";
+}
+async function loadEntries(){
+  let list;
+  if(account) list = await readJSON("get_entries_by_owner",[account]);
+  else list = await readJSON("get_recent",[20n]);
+  list = Array.isArray(list) ? list : [];
+  const out = [], today = todayStr();
+  for(const it of list){
+    const t = await readJSON("get_support",[BigInt(it.id)]);
+    const st = await readJSON("status_on",[BigInt(it.id), today]);
+    out.push({ id: it.id, product: it.product, version: it.version, url: it.url, verdict: t.verdict,
+               line: t.line || "", eol: t.eol || "", quote: t.quote || "", why: t.why || "", last_note: t.last_note,
+               status: st.status || "UNKNOWN", days_left: st.days_left });
+  }
+  return out.sort((a,b) => a.id - b.id);
+}
+function render(){
+  const policy = $("policy").value;
+  const body = $("rows"); body.textContent = "";
+  $("todo").textContent = "";
+  if(!entries.length){
+    body.append(el("tr",{}, el("td",{colspan:"6",class:"muted"}, account ? "No versions yet. Add some above." : "Nothing yet.")));
+    $("summary").textContent = account ? "No versions yet." : "Connect your wallet to see your versions.";
+    $("evidence").textContent = ""; return;
+  }
+  let pass = 0, fail = 0, review = 0, wait = 0;
+  const late = [];
+  for(const r of entries){
+    const v = verdict(r, policy);
+    if(v.v==="PASS") pass++; else if(v.v==="FAIL") fail++; else if(v.v==="REVIEW") review++; else wait++;
+    if(r.status === "END_OF_LIFE" && r.verdict === "FOUND") late.push(r.product+" "+r.version+" (line "+r.line+", ended "+r.eol+")");
+    const checked = r.verdict !== "NOT_CHECKED";
+    const btn = el("button",{class:"ghost small",onclick:()=>check(r.id)}, checked ? "Re-check" : "Check");
+    const label = !checked ? "-" : (SAYS[r.status] || r.status);
+    body.append(el("tr",{},
+      el("td",{}, r.id),
+      el("td",{}, el("div",{class:"lic"}, r.product), el("a",{href:r.url,target:"_blank",rel:"noopener noreferrer",class:"ev"}, "support page")),
+      el("td",{}, r.version),
+      el("td",{}, el("div",{class:"lic d-"+(checked ? r.status : "UNKNOWN")}, label), detail(r) ? el("div",{class:"ev"}, detail(r)) : "", checked && r.verdict === "UNKNOWN" && r.why ? el("div",{class:"ev"}, "Why: "+r.why.slice(0,140)) : ""),
+      el("td",{}, el("span",{class:"pill v-"+v.v}, v.v === "WAIT" ? "NOT CHECKED" : v.v), v.why && v.v !== "PASS" ? el("div",{class:"ev"}, v.why) : ""),
+      el("td",{}, btn)));
+  }
+  let s = pass+" of "+entries.length+" versions pass your policy";
+  if(fail) s += " · "+fail+" fail";
+  if(review) s += " · "+review+" need a look";
+  if(wait) s += " · "+wait+" not checked yet";
+  $("summary").textContent = s;
+  if(late.length) $("todo").textContent = "Past end of life: "+late.join("  ·  ");
+  const quotes = entries.filter(r => r.quote).map(r => r.product+" "+r.version+": “"+r.quote+"”");
+  $("evidence").textContent = quotes.length ? "Evidence quoted from the pages: "+quotes.join("  ·  ") : "";
+}
+async function reload(){
+  try{ entries = await loadEntries(); render(); }
+  catch(err){ $("summary").textContent = "Could not read the contract: "+msg(err); }
+}
+
+// ---------- actions ----------
+function parseDeps(text){
+  const out = [], bad = [];
+  for(const raw of text.split("\n")){
+    const line = raw.trim(); if(!line) continue;
+    const p = line.split("|").map(x => x.trim());
+    if(p.length !== 3){ bad.push(line.slice(0,60)+" (use: product | version | link)"); continue; }
+    const [prod, ver, url] = p;
+    if(!NAME_RE.test(prod)){ bad.push(line.slice(0,60)+" (product name)"); continue; }
+    if(!VER_RE.test(ver)){ bad.push(line.slice(0,60)+" (version must be like 3.9.7)"); continue; }
+    if(!/^https:\/\//.test(url)){ bad.push(line.slice(0,60)+" (the page must be an https link)"); continue; }
+    out.push({ product: prod, version: ver, url });
+  }
+  return { out, bad };
+}
+async function check(id){
+  const before = await readJSON("get_entry",[BigInt(id)]).catch(()=>({checks:0}));
+  await send("Check #"+id,"check",[BigInt(id)], async()=>{
+    const e = await readJSON("get_entry",[BigInt(id)]);
+    if(!(e.checks > before.checks)) return { ok:false, note:"The check was accepted but nothing was recorded." };
+    if(e.last_note === "OK") return { ok:true, note:"Validators agreed: "+(e.verdict === "FOUND" ? "release line "+e.line+" ends "+e.eol+"." : "UNKNOWN.") };
+    return { ok:false, note:"The page could not be fetched ("+e.last_note+"). The old answer was kept." };
+  });
+}
+$("addDeps").addEventListener("click", async () => {
+  if(!account){ toast("Connect your wallet first.","err"); return; }
+  const { out, bad } = parseDeps($("deps").value);
+  if(bad.length){ toast("Fix this line: "+bad[0],"err"); return; }
+  if(!out.length){ toast("Add at least one line.","err"); return; }
+  const key = d => d.product+"|"+d.version+"|"+d.url;
+  const known = new Set(entries.map(r => r.product+"|"+r.version+"|"+r.url));
+  const todo = out.filter(d => !known.has(key(d)));
+  if(entries.length + todo.length > MAX_OWN){ toast("A wallet can hold "+MAX_OWN+" entries. You have "+entries.length+".","err"); return; }
+  if(!todo.length){ toast("These lines are already added.","err"); return; }
+  for(const d of todo){
+    const ok = await send("Add "+d.product+" "+d.version,"register",[d.product, d.version, d.url], async()=>{
+      const list = await readJSON("get_entries_by_owner",[account]);
+      const found = Array.isArray(list) && list.some(x => x.url === d.url && x.product === d.product && x.version === d.version);
+      return found ? { ok:true, note:"Added to the contract." } : { ok:false, note:"The transaction was accepted but the entry was not stored." };
+    });
+    if(!ok) break;
+  }
+  $("deps").value = "";
+});
+$("classifyAll").addEventListener("click", async () => {
+  const pending = entries.filter(r => r.verdict === "NOT_CHECKED");
+  if(!pending.length){ toast("Everything is already checked.","err"); return; }
+  for(const r of pending){ await check(r.id); }
+});
+$("example").addEventListener("click", () => { $("deps").value = EXAMPLE; });
+$("reload").addEventListener("click", reload);
+$("policy").addEventListener("change", render);
+$("connect").addEventListener("click", connect);
+$("saveAddr").addEventListener("click", () => { store.set("sc_contract1", addr()); entries = []; render(); reload(); toast("Contract address saved."); });
+$("contract").value = store.get("sc_contract1") || DEFAULT_CONTRACT;
+reload();
+</script>
+</body>
+</html>
